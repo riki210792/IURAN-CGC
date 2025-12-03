@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Aplikasi Iuran Citra Regency Residence</title>
+
+<!-- LIBRARIES -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<style>
+/* ===== THEME PREMIUM BLACK-GOLD ===== */
+:root{
+  --bg:#111;
+  --card:#1a1a1a;
+  --gold:#d4af37;
+  --text:#eee;
+  --radius:14px;
+  font-family:"Inter",Arial;
+}
+
+body{background:var(--bg);color:var(--text);padding:14px;margin:0;}
+.container{max-width:1050px;margin:auto;}
+
+.card{
+  background:var(--card);
+  padding:18px;
+  margin-bottom:18px;
+  border-radius:var(--radius);
+  border:1px solid #333;
+  box-shadow:0 0 12px rgba(0,0,0,0.5);
+}
+
+h1,h3{color:var(--gold);margin-top:0}
+
+/* ===== FORM ===== */
+form input,form select{
+  background:#000;border:1px solid #555;color:#fff;
+  padding:10px;border-radius:8px;width:100%;
+}
+
+label{font-size:13px;color:var(--gold)}
+
+.form-row{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+  gap:14px;
+}
+
+.form-group{display:flex;flex-direction:column;}
+form .wide{grid-column:span 2;}
+
+button{
+  background:var(--gold);color:#000;border:0;padding:10px 16px;
+  border-radius:8px;font-weight:bold;cursor:pointer;
+}
+button:hover{opacity:.85}
+
+/* ===== TABLE ===== */
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th{color:var(--gold)}
+th,td{padding:8px;border-bottom:1px solid #333;font-size:14px}
+
+/* ===== KWITANSI ===== */
+.kwitansi{
+  width:148mm;
+  background:#fff;color:#000;
+  border:2px solid #000;
+  padding:16px;
+}
+
+.kwitansi .title{text-align:center;font-size:18px;font-weight:bold}
+.line{border-top:2px solid #000;margin:10px 0}
+
+.signature-area{
+  display:flex;justify-content:flex-end;margin-top:25px;
+}
+
+.signature-box{
+  text-align:center;position:relative;width:180px;
+}
+
+.signature-box img.cap{
+  position:absolute;width:120px;bottom:18px;
+  left:50%;transform:translateX(-50%);opacity:.85;
+}
+
+.signature-box img.ttd{
+  position:relative;width:120px;z-index:2;
+}
+
+/* PRINT ONLY KWITANSI */
+@media print {
+  body *{visibility:hidden;}
+  #receiptArea, #receiptArea *{visibility:visible;}
+  #receiptArea{position:absolute;top:0;left:0;width:100%;}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<!-- HEADER -->
+<div class="card">
+  <h1>Aplikasi Iuran Citra Regency Residence</h1>
+
+  <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+    <button id="btnExportExcel">Export Semua</button>
+    <button id="btnBackupMonth">Backup per Bulan</button>
+    <button id="btnBackupYear">Backup per Tahun</button>
+  </div>
+</div>
+
+<!-- FORM INPUT -->
+<div class="card">
+  <h3>Input Iuran</h3>
+
+  <form id="formPayment">
+    <div class="form-row">
+
+      <div class="form-group">
+        <label>Nama</label>
+        <input id="inpNama" required>
+      </div>
+
+      <div class="form-group">
+        <label>Cluster</label>
+        <select id="inpCluster">
+          <option>Napoli</option><option>Monaco</option><option>Cordoba</option>
+          <option>Venesia</option><option>Boulevard</option><option>GBS</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Bulan</label>
+        <select id="inpBulan">
+          <option value="01">Januari</option><option value="02">Februari</option>
+          <option value="03">Maret</option><option value="04">April</option>
+          <option value="05">Mei</option><option value="06">Juni</option>
+          <option value="07">Juli</option><option value="08">Agustus</option>
+          <option value="09">September</option><option value="10">Oktober</option>
+          <option value="11">November</option><option value="12">Desember</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Tahun</label>
+        <input type="number" id="inpTahun" value="2025">
+      </div>
+
+      <div class="form-group">
+        <label>Nominal</label>
+        <input type="number" id="inpNominal" required>
+      </div>
+
+      <div class="form-group">
+        <label>Tanggal Bayar</label>
+        <input type="date" id="inpTanggal">
+      </div>
+
+      <div class="form-group wide">
+        <label>Keterangan</label>
+        <input id="inpKeterangan">
+      </div>
+
+    </div>
+    <br>
+    <button type="submit">Simpan</button>
+  </form>
+</div>
+
+<!-- RIWAYAT -->
+<div class="card">
+  <h3>Riwayat Iuran</h3>
+  <table id="tablePayments">
+    <thead>
+      <tr>
+        <th>Nama</th><th>Cluster</th><th>Bulan</th><th>Tahun</th>
+        <th>Nominal</th><th>Tanggal</th><th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<!-- KWITANSI -->
+<div class="card">
+  <h3>Kwitansi</h3>
+
+  <div id="receiptArea" class="kwitansi">
+
+    <div class="title">KWITANSI PEMBAYARAN</div>
+    <div style="text-align:center;">Citra Regency Residence</div>
+
+    <div style="text-align:right;margin-top:10px;font-weight:bold">
+      No: <span id="noKwitansi"></span>
+    </div>
+
+    <div class="line"></div>
+
+    <div id="rcptContent">Belum ada data</div>
+
+    <div id="rcptTerbilang" style="margin-top:10px;font-style:italic;font-size:14px;"></div>
+
+    <div class="signature-area">
+      <div class="signature-box">
+        <img class="cap" crossOrigin="anonymous" src="https://iili.io/fzXXURs.png">
+        <img class="ttd" crossOrigin="anonymous" src="https://iili.io/fzXh5dX.png">
+        <br>
+        <strong>M. Donny Apriansyah D</strong><br>
+        <small>Bendahara</small>
+      </div>
+    </div>
+
+    <div style="text-align:right;font-size:12px;margin-top:10px">
+      Dicetak: <span id="rcptDate"></span>
+    </div>
+  </div>
+
+  <br>
+  <button id="btnPrintReceipt">Print</button>
+  <button id="btnSaveReceiptPDF">Download PDF</button>
+</div>
+
+</div>
+
+<script>
+/* STORAGE */
+const STORAGE_KEY="data_iuran_premium_v1";
+function readStorage(){return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]")}
+function writeStorage(d){localStorage.setItem(STORAGE_KEY,JSON.stringify(d))}
+
+/* TERBILANG */
+function terbilang(n){
+  const s=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
+  n = Math.floor(n);
+  if(n < 12) return s[n];
+  if(n < 20) return terbilang(n-10)+" belas";
+  if(n < 100) return terbilang(n/10)+" puluh "+terbilang(n%10);
+  if(n < 200) return "seratus "+terbilang(n-100);
+  if(n < 1000) return terbilang(n/100)+" ratus "+terbilang(n%100);
+  if(n < 2000) return "seribu "+terbilang(n-1000);
+  if(n < 1000000) return terbilang(n/1000)+" ribu "+terbilang(n%1000);
+  if(n < 1000000000) return terbilang(n/1000000)+" juta "+terbilang(n%1000000);
+  return "";
+}
+
+function rupiah(n){return Number(n).toLocaleString("id-ID")}
+
+/* NOMOR KWITANSI */
+function nextKwitansiNumber(bulan,tahun){
+  const data=readStorage();
+  const prefix=`KWT-${bulan}${tahun.toString().slice(-2)}-`;
+  const next = data.filter(x=>x.no && x.no.startsWith(prefix)).length + 1;
+  return prefix + String(next).padStart(3,"0");
+}
+
+/* SUBMIT FORM */
+document.getElementById("formPayment").addEventListener("submit",e=>{
+  e.preventDefault();
+
+  let bl=inpBulan.value;
+  let th=inpTahun.value;
+  let no=nextKwitansiNumber(bl,th);
+
+  const item={
+    id:Date.now(),
+    no,
+    nama:inpNama.value,
+    cluster:inpCluster.value,
+    bulan:bl,
+    tahun:th,
+    nominal:inpNominal.value,
+    tanggal:inpTanggal.value,
+    keterangan:inpKeterangan.value
+  };
+
+  const data=readStorage();
+  data.push(item);
+  writeStorage(data);
+
+  renderTable();
+  e.target.reset();
+});
+
+/* RENDER TABLE */
+function renderTable(){
+  const tbody=document.querySelector("#tablePayments tbody");
+  tbody.innerHTML="";
+  readStorage().forEach(r=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td>${r.nama}</td>
+      <td>${r.cluster}</td>
+      <td>${r.bulan}</td>
+      <td>${r.tahun}</td>
+      <td>Rp ${rupiah(r.nominal)}</td>
+      <td>${r.tanggal || "-"}</td>
+      <td>
+        <button class="btnView" data-id="${r.id}">Lihat</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+/* TAMPILKAN KWITANSI */
+function showReceipt(item){
+  document.getElementById("noKwitansi").textContent=item.no;
+
+  document.getElementById("rcptContent").innerHTML=`
+    <table style="width:100%;font-size:14px;">
+      <tr><td style="width:140px">Nama</td><td>: ${item.nama}</td></tr>
+      <tr><td>Cluster</td><td>: ${item.cluster}</td></tr>
+      <tr><td>Periode</td><td>: ${item.bulan}-${item.tahun}</td></tr>
+      <tr><td>Nominal</td><td>: Rp ${rupiah(item.nominal)}</td></tr>
+      <tr><td>Tanggal Bayar</td><td>: ${item.tanggal || "-"}</td></tr>
+      <tr><td>Keterangan</td><td>: ${item.keterangan || "-"}</td></tr>
+    </table>
+  `;
+
+  document.getElementById("rcptTerbilang").textContent =
+    "Terbilang: " + terbilang(item.nominal) + " rupiah";
+
+  document.getElementById("rcptDate").textContent =
+    new Date().toLocaleString("id-ID");
+}
+
+/* CLICK - LIHAT KWITANSI */
+document.addEventListener("click",e=>{
+  if(e.target.classList.contains("btnView")){
+    const id=Number(e.target.dataset.id);
+    const item=readStorage().find(x=>x.id===id);
+    if(item){
+      showReceipt(item);
+      window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});
+    }
+  }
+});
+
+/* PRINT */
+btnPrintReceipt.onclick=()=>window.print();
+
+/* PDF */
+btnSaveReceiptPDF.onclick=async()=>{
+  const { jsPDF }=window.jspdf;
+  const pdf=new jsPDF("p","mm","a4");
+
+  const canvas=await html2canvas(receiptArea,{useCORS:true});
+  const img=canvas.toDataURL("image/png");
+
+  pdf.addImage(img,"PNG",10,10,190,0);
+  pdf.save("kwitansi.pdf");
+};
+
+/* EXPORT EXCEL */
+btnExportExcel.onclick=()=>{
+  const data=readStorage();
+  const ws=XLSX.utils.json_to_sheet(data);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Data Iuran");
+  XLSX.writeFile(wb,"data_iuran_semua.xlsx");
+};
+
+/* BACKUP BULAN */
+btnBackupMonth.onclick=()=>{
+  const bl=prompt("Masukkan bulan (01-12)");
+  if(!bl) return;
+
+  const filtered=readStorage().filter(x=>x.bulan===bl);
+  const ws=XLSX.utils.json_to_sheet(filtered);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Backup Bulanan");
+  XLSX.writeFile(wb,`backup_bulan_${bl}.xlsx`);
+};
+
+/* BACKUP TAHUN */
+btnBackupYear.onclick=()=>{
+  const th=prompt("Masukkan tahun (misal 2025)");
+  if(!th) return;
+
+  const filtered=readStorage().filter(x=>x.tahun==th);
+  const ws=XLSX.utils.json_to_sheet(filtered);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Backup Tahunan");
+  XLSX.writeFile(wb,`backup_tahun_${th}.xlsx`);
+};
+
+/* LOAD */
+renderTable();
+</script>
+
+</body>
+</html>
